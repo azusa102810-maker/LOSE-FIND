@@ -1,0 +1,5 @@
+{
+  "name": "Campus Lost & Found",
+  "description": "A professional campus lost and found system with user authentication, information posting, and admin management.",
+  "requestFramePermissions": []
+}

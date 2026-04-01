@@ -1,0 +1,100 @@
+{
+  "entities": {
+    "users": {
+      "title": "User",
+      "description": "User profile information",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string", "description": "User's full name" },
+        "email": { "type": "string", "format": "email", "description": "User's email" },
+        "studentId": { "type": "string", "description": "Student ID" },
+        "phone": { "type": "string", "description": "Phone number" },
+        "role": { "type": "string", "enum": ["user", "admin"], "description": "User's role" },
+        "grade": { "type": "string", "description": "Grade" },
+        "college": { "type": "string", "description": "College" },
+        "major": { "type": "string", "description": "Major" },
+        "avatarUrl": { "type": "string", "description": "Avatar image URL" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Account creation time" },
+        "disabled": { "type": "boolean", "description": "Whether the user is disabled" }
+      },
+      "required": ["uid", "displayName", "email", "studentId", "phone", "role"]
+    },
+    "items": {
+      "title": "Lost/Found Item",
+      "description": "Information about a lost or found item",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Item title" },
+        "description": { "type": "string", "description": "Item description" },
+        "type": { "type": "string", "enum": ["lost", "found"], "description": "Item type" },
+        "category": { "type": "string", "description": "Item category" },
+        "location": { "type": "string", "description": "Where it was lost/found" },
+        "time": { "type": "string", "format": "date-time", "description": "When it was lost/found" },
+        "imageUrl": { "type": "string", "description": "URL of the item image" },
+        "status": { "type": "string", "enum": ["pending", "published", "resolved", "rejected"], "description": "Item status" },
+        "rejectionReason": { "type": "string", "description": "Reason for rejection" },
+        "publisherId": { "type": "string", "description": "UID of the publisher" },
+        "publisherName": { "type": "string", "description": "Name of the publisher" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Post creation time" }
+      },
+      "required": ["title", "description", "type", "category", "location", "time", "status", "publisherId"]
+    },
+    "comments": {
+      "title": "Comment",
+      "description": "Comment on an item",
+      "type": "object",
+      "properties": {
+        "itemId": { "type": "string", "description": "ID of the item" },
+        "userId": { "type": "string", "description": "UID of the commenter" },
+        "userName": { "type": "string", "description": "Name of the commenter" },
+        "content": { "type": "string", "description": "Comment content" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Comment creation time" }
+      },
+      "required": ["itemId", "userId", "userName", "content"]
+    },
+    "announcements": {
+      "title": "Announcement",
+      "description": "System announcement",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Announcement title" },
+        "content": { "type": "string", "description": "Announcement content" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Announcement creation time" },
+        "expiresAt": { "type": "string", "format": "date-time", "description": "Announcement expiration time" },
+        "adminId": { "type": "string", "description": "UID of the admin" }
+      },
+      "required": ["title", "content", "adminId"]
+    },
+    "favorites": {
+      "title": "Favorite",
+      "description": "User's favorite item",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID of the user" },
+        "itemId": { "type": "string", "description": "ID of the item" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Favorite creation time" }
+      },
+      "required": ["userId", "itemId"]
+    },
+    "categories": {
+      "title": "Category",
+      "description": "Item category",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Category name" },
+        "parentId": { "type": "string", "description": "Parent category ID" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Category creation time" }
+      },
+      "required": ["name"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": "users", "description": "User profiles" },
+    "/items/{itemId}": { "schema": "items", "description": "Lost and found items" },
+    "/items/{itemId}/comments/{commentId}": { "schema": "comments", "description": "Comments on items" },
+    "/announcements/{announcementId}": { "schema": "announcements", "description": "System announcements" },
+    "/favorites/{favoriteId}": { "schema": "favorites", "description": "User favorites" },
+    "/categories/{categoryId}": { "schema": "categories", "description": "Item categories" }
+  }
+}

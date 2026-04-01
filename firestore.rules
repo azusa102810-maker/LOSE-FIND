@@ -1,0 +1,206 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: userId (UID)
+    // Fields:
+    //   - uid: string (required)
+    //   - displayName: string (required)
+    //   - email: string (required, email format)
+    //   - studentId: string (required)
+    //   - phone: string (required)
+    //   - role: string (required, enum: ['user', 'admin'])
+    //   - grade: string (optional)
+    //   - college: string (optional)
+    //   - major: string (optional)
+    //   - avatarUrl: string (optional)
+    //   - createdAt: string (required, ISO 8601)
+    //   - disabled: boolean (optional)
+    //
+    // Collection: items
+    // Document ID: itemId
+    // Fields:
+    //   - title: string (required)
+    //   - description: string (required)
+    //   - type: string (required, enum: ['lost', 'found'])
+    //   - category: string (required)
+    //   - location: string (required)
+    //   - time: string (required, ISO 8601)
+    //   - imageUrl: string (optional)
+    //   - status: string (required, enum: ['pending', 'published', 'resolved', 'rejected'])
+    //   - rejectionReason: string (optional)
+    //   - publisherId: string (required)
+    //   - publisherName: string (required)
+    //   - createdAt: string (required, ISO 8601)
+    //
+    // Collection: items/{itemId}/comments
+    // Document ID: commentId
+    // Fields:
+    //   - itemId: string (required)
+    //   - userId: string (required)
+    //   - userName: string (required)
+    //   - content: string (required)
+    //   - createdAt: string (required, ISO 8601)
+    //
+    // Collection: announcements
+    // Document ID: announcementId
+    // Fields:
+    //   - title: string (required)
+    //   - content: string (required)
+    //   - createdAt: string (required, ISO 8601)
+    //   - expiresAt: string (optional, ISO 8601)
+    //   - adminId: string (required)
+    //
+    // Collection: favorites
+    // Document ID: favoriteId
+    // Fields:
+    //   - userId: string (required)
+    //   - itemId: string (required)
+    //   - createdAt: string (required, ISO 8601)
+    //
+    // Collection: categories
+    // Document ID: categoryId
+    // Fields:
+    //   - name: string (required)
+    //   - parentId: string (optional)
+    //   - createdAt: string (required, ISO 8601)
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (
+          (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin') ||
+          request.auth.token.email == "1191728729@qq.com" ||
+          request.auth.token.email == "admin@campus.edu"
+        );
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidDateString(dateStr) {
+      return dateStr is string && dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$");
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'studentId', 'phone', 'role', 'createdAt']) &&
+             data.uid == request.auth.uid &&
+             data.displayName is string && data.displayName.size() > 0 && data.displayName.size() < 100 &&
+             isValidEmail(data.email) &&
+             data.studentId is string && data.studentId.size() > 0 &&
+             data.phone is string && data.phone.size() > 0 &&
+             data.role in ['user', 'admin'] &&
+             isValidDateString(data.createdAt);
+    }
+
+    function isValidItem(data) {
+      return data.keys().hasAll(['title', 'description', 'type', 'category', 'location', 'time', 'status', 'publisherId', 'publisherName', 'createdAt']) &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 200 &&
+             data.description is string && data.description.size() > 0 && data.description.size() < 2000 &&
+             data.type in ['lost', 'found'] &&
+             data.category is string &&
+             data.location is string &&
+             isValidDateString(data.time) &&
+             data.status in ['pending', 'published', 'resolved', 'rejected'] &&
+             data.publisherId == request.auth.uid &&
+             isValidDateString(data.createdAt);
+    }
+
+    function isValidComment(data) {
+      return data.keys().hasAll(['itemId', 'userId', 'userName', 'content', 'createdAt']) &&
+             data.userId == request.auth.uid &&
+             data.content is string && data.content.size() > 0 && data.content.size() < 1000 &&
+             isValidDateString(data.createdAt);
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll(['title', 'content', 'createdAt', 'adminId']) &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 200 &&
+             data.content is string && data.content.size() > 0 && data.content.size() < 5000 &&
+             isValidDateString(data.createdAt) &&
+             data.adminId == request.auth.uid;
+    }
+
+    function isValidFavorite(data) {
+      return data.keys().hasAll(['userId', 'itemId', 'createdAt']) &&
+             data.userId == request.auth.uid &&
+             isValidDateString(data.createdAt);
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasAll(['name', 'createdAt']) &&
+             data.name is string && data.name.size() > 0 &&
+             isValidDateString(data.createdAt);
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      // Only owner or admin can read user profile (contains PII)
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if (isOwner(userId) && isValidUser(request.resource.data) && request.resource.data.role == resource.data.role) || isAdmin();
+    }
+
+    match /items/{itemId} {
+      // Allow public read for published/resolved items
+      allow read: if (resource.data.status == 'published' || resource.data.status == 'resolved') || 
+                   (isAuthenticated() && (resource.data.publisherId == request.auth.uid || isAdmin()));
+      
+      allow create: if isAuthenticated() && isValidItem(request.resource.data) && request.resource.data.status == 'pending';
+      
+      allow update: if isAuthenticated() && (
+        (resource.data.publisherId == request.auth.uid && isValidItem(request.resource.data) && request.resource.data.status == resource.data.status) ||
+        isAdmin()
+      );
+      
+      allow delete: if isAdmin() || (isAuthenticated() && resource.data.publisherId == request.auth.uid);
+    }
+
+    match /items/{itemId}/comments/{commentId} {
+      // Allow public read for comments
+      allow read: if true;
+      allow create: if isAuthenticated() && isValidComment(request.resource.data);
+      allow delete: if isAdmin() || (isAuthenticated() && resource.data.userId == request.auth.uid);
+    }
+
+    match /announcements/{announcementId} {
+      // Allow public read for announcements
+      allow read: if true;
+      allow write: if isAdmin() && isValidAnnouncement(request.resource.data);
+    }
+
+    match /favorites/{favoriteId} {
+      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated() && isValidFavorite(request.resource.data);
+      allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
+
+    match /categories/{categoryId} {
+      // Allow public read for categories
+      allow read: if true;
+      allow write: if isAdmin() && isValidCategory(request.resource.data);
+    }
+  }
+}
